@@ -1,0 +1,162 @@
+; Define data block
+data_block:
+    DB 'M','I','L','U','J', 'E', 'M', 'E', ' ', 'E', 'P', 'O', '<','3', 0
+
+; Initialize the display
+; See instruction set for details
+
+CLR P1.3        ; Clear RS - indicates that instructions are being sent to the module
+
+; Function set
+CLR P1.7
+CLR P1.6
+SETB P1.5
+CLR P1.4
+SETB P1.2
+CLR P1.2
+CALL delay
+
+SETB P1.2
+CLR P1.2
+
+SETB P1.7
+SETB P1.2
+CLR P1.2
+CALL delay
+
+; Entry mode set - increment with no shift
+CLR P1.7
+CLR P1.6
+CLR P1.5
+CLR P1.4
+SETB P1.2
+CLR P1.2
+
+SETB P1.6
+SETB P1.5
+SETB P1.2
+CLR P1.2
+CALL delay
+
+; Display on/off control - display on, cursor on, blinking on
+CLR P1.7
+CLR P1.6
+CLR P1.5
+CLR P1.4
+SETB P1.2
+CLR P1.2
+
+SETB P1.7
+SETB P1.6
+SETB P1.5
+SETB P1.4
+SETB P1.2
+CLR P1.2
+CALL delay
+
+; Send data
+SETB P1.3       ; Set RS - indicates that data is being sent to the module
+
+scroll_text:
+    MOV DPTR, #data_block    ; Data block start address
+    MOV R0, #11              ; Set R0 to the length of the string (11 characters)
+
+loop:
+    CLR A            ; Clear accumulator
+    MOVC A, @A+DPTR  ; Move data from code memory pointed by DPTR to A
+    JZ scroll        ; If A is 0, then end of data has been reached - jump out of loop
+    CALL sendCharacter; Send data in A to LCD module
+    INC DPTR         ; Point to next piece of data
+    DJNZ R0, loop    ; Decrement R0, if not zero, repeat loop
+
+scroll:
+    ACALL shift_display_left ; Shift the display to the left
+    ACALL delay_long         ; Wait before shifting again
+    MOV DPTR, #data_block    ; Reset DPTR to the start of data_block
+    MOV R0, #11              ; Reset R0 to the length of the string
+    AJMP scroll_text         ; Repeat the scrolling
+
+finish:
+    JMP $             ; Infinite loop to end
+
+; Subroutine to set cursor to second line (not used in this example)
+set_cursor_line2:
+    CLR P1.3          ; Clear RS to indicate command
+    MOV A, #0C0H      ; Command to set DDRAM address to 0x40 (second line start)
+    CALL sendCommand
+    SETB P1.3         ; Set RS back to data mode
+    RET
+
+sendCharacter:
+    MOV C, ACC.7
+    MOV P1.7, C
+    MOV C, ACC.6
+    MOV P1.6, C
+    MOV C, ACC.5
+    MOV P1.5, C
+    MOV C, ACC.4
+    MOV P1.4, C
+    SETB P1.2
+    CLR P1.2
+
+    MOV C, ACC.3
+    MOV P1.7, C
+    MOV C, ACC.2
+    MOV P1.6, C
+    MOV C, ACC.1
+    MOV P1.5, C
+    MOV C, ACC.0
+    MOV P1.4, C
+    SETB P1.2
+    CLR P1.2
+
+    CALL delay
+    RET
+
+sendCommand:
+    MOV C, ACC.7
+    MOV P1.7, C
+    MOV C, ACC.6
+    MOV P1.6, C
+    MOV C, ACC.5
+    MOV P1.5, C
+    MOV C, ACC.4
+    MOV P1.4, C
+    SETB P1.2
+    CLR P1.2
+
+    MOV C, ACC.3
+    MOV P1.7, C
+    MOV C, ACC.2
+    MOV P1.6, C
+    MOV C, ACC.1
+    MOV P1.5, C
+    MOV C, ACC.0
+    MOV P1.4, C
+    SETB P1.2
+    CLR P1.2
+
+    CALL delay
+    RET
+
+shift_display_left:
+		MOV R0, #11
+    CLR P1.3          ; Clear RS to indicate command
+    MOV A, #18H       ; Command to shift display left
+    CALL sendCommand
+		DJNZ R0, loop
+    RET
+
+delay:
+    MOV R0, #50
+    DJNZ R0, $
+    RET
+
+delay_long:
+    MOV R0, #250      ; Adjust the value to control the speed of scrolling
+delay_long_loop:
+    MOV R1, #250
+delay_inner_loop:
+    DJNZ R1, delay_inner_loop
+    DJNZ R0, delay_long_loop
+    RET
